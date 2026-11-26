@@ -85,11 +85,9 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     <div className={menuOpen ? 'admin-shell menu-open' : 'admin-shell'}>
       <aside className="admin-sidebar">
         <div className="admin-brand">
-          <span className="mark" aria-hidden="true">
-            ≋
-          </span>
+          <img className="brand-logo" src="/logo.webp" alt="Urbaser Sumeet" />
           <span>
-            urbaser<span className="brand-plus"> admin</span>
+            urbaser<span className="brand-plus"> sumeet</span>
           </span>
         </div>
 

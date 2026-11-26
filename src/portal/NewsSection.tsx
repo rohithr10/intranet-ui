@@ -5,8 +5,6 @@ import { formatDate } from '../lib/format';
 import { Modal } from './Modal';
 import type { Paginated, PublicNews } from '../types/api';
 
-type Scope = 'All' | 'Global' | 'Local';
-
 interface NewsResponse extends Paginated<PublicNews> {
   categories: string[];
 }
@@ -30,7 +28,6 @@ interface Props {
 export function NewsSection({ pageSize, onTotalChange }: Props) {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [scope, setScope] = useState<Scope>('All');
   const [tagSlug, setTagSlug] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
@@ -49,7 +46,7 @@ export function NewsSection({ pageSize, onTotalChange }: Props) {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedQuery, scope, tagSlug, pageSize]);
+  }, [debouncedQuery, tagSlug, pageSize]);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -62,7 +59,6 @@ export function NewsSection({ pageSize, onTotalChange }: Props) {
             page,
             limit: pageSize,
             search: debouncedQuery || undefined,
-            scope: scope === 'All' ? undefined : scope,
             tag: tagSlug ?? undefined,
           },
           signal,
@@ -76,7 +72,7 @@ export function NewsSection({ pageSize, onTotalChange }: Props) {
         setLoading(false);
       }
     },
-    [page, pageSize, debouncedQuery, scope, tagSlug, onTotalChange],
+    [page, pageSize, debouncedQuery, tagSlug, onTotalChange],
   );
 
   useEffect(() => {
@@ -111,7 +107,6 @@ export function NewsSection({ pageSize, onTotalChange }: Props) {
 
   const clearFilters = () => {
     setQuery('');
-    setScope('All');
     setTagSlug(null);
     setPage(1);
   };
@@ -141,18 +136,6 @@ export function NewsSection({ pageSize, onTotalChange }: Props) {
           </button>
         </div>
         <div className="tools">
-          <div className="tabs">
-            {(['All', 'Global', 'Local'] as Scope[]).map((option) => (
-              <button
-                key={option}
-                aria-pressed={scope === option}
-                className={scope === option ? 'selected' : ''}
-                onClick={() => setScope(option)}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
           <label className="searchbox">
             <Search size={17} />
             <input
@@ -200,7 +183,6 @@ export function NewsSection({ pageSize, onTotalChange }: Props) {
             <button className="news-card" key={entry.id} onClick={() => void openArticle(entry.slug)}>
               <div className="news-image">
                 {entry.image ? <img src={entry.image} alt={entry.imageAlt} /> : <span className="image-fallback" aria-hidden="true" />}
-                <span className="image-tag">{entry.scope}</span>
               </div>
               <div className="news-meta">
                 <span className="editorial-label">{entry.category}</span>
@@ -241,7 +223,7 @@ export function NewsSection({ pageSize, onTotalChange }: Props) {
             <>
               {article.news.image && <img className="article-image" src={article.news.image} alt={article.news.imageAlt} />}
               <p className="demo-note">
-                {formatDate(article.news.publishedAt)} · {article.news.scope} · {article.news.category}
+                {formatDate(article.news.publishedAt)} · {article.news.category}
                 {article.news.author ? ` · ${article.news.author}` : ''}
               </p>
               <div className="article-body" dangerouslySetInnerHTML={{ __html: article.news.body }} />

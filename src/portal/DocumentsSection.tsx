@@ -7,23 +7,14 @@ import type { PublicFolder } from '../types/api';
 
 interface DocumentsResponse {
   folders: PublicFolder[];
-  countries: string[];
 }
-
-const FLAGS: Record<string, string> = {
-  'URBASER GROUP': '◉',
-  INDIA: '🇮🇳',
-  NORWAY: '🇳🇴',
-  SPAIN: '🇪🇸',
-};
 
 /**
  * The Documents section. Folders are the distinct categories of published
- * Content for the selected country, so creating a document in the admin makes
- * its folder appear here with no code change.
+ * Content, so creating a document in the admin makes its folder appear here
+ * with no code change.
  */
 export function DocumentsSection() {
-  const [country, setCountry] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [alphabetical, setAlphabetical] = useState(false);
   const [listView, setListView] = useState(false);
@@ -32,36 +23,25 @@ export function DocumentsSection() {
   const [error, setError] = useState<string | null>(null);
   const [openFolder, setOpenFolder] = useState<PublicFolder | null>(null);
 
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      setLoading(true);
-      try {
-        const payload = await api.get<DocumentsResponse>(
-          '/public/documents',
-          { country: country ?? undefined },
-          signal,
-        );
-        setData(payload);
-        setError(null);
-        if (!country && payload.countries[0]) setCountry(payload.countries[0]);
-      } catch (err) {
-        if ((err as Error)?.name === 'AbortError') return;
-        setError(errorMessage(err, 'Documents could not be loaded'));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [country],
-  );
+  const load = useCallback(async (signal: AbortSignal) => {
+    setLoading(true);
+    try {
+      const payload = await api.get<DocumentsResponse>('/public/documents', undefined, signal);
+      setData(payload);
+      setError(null);
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return;
+      setError(errorMessage(err, 'Documents could not be loaded'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
-
-  const countries = data?.countries ?? [];
-  const currentCountry = country ?? countries[0] ?? 'URBASER GROUP';
 
   const folders = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -84,18 +64,6 @@ export function DocumentsSection() {
       </div>
 
       <div className="toolbar document-toolbar">
-        <div className="tabs countries">
-          {countries.map((name) => (
-            <button
-              key={name}
-              aria-pressed={currentCountry === name}
-              className={currentCountry === name ? 'selected' : ''}
-              onClick={() => setCountry(name)}
-            >
-              {FLAGS[name] ?? '◉'} {name}
-            </button>
-          ))}
-        </div>
         <div className="tools">
           <button
             className={alphabetical ? 'icon-button selected' : 'icon-button'}
@@ -136,7 +104,7 @@ export function DocumentsSection() {
             <span>
               <strong>{folder.name}</strong>
               <small>
-                {folder.country} · {formatDate(folder.updatedAt)} · {folder.documents.length} document
+                {formatDate(folder.updatedAt)} · {folder.documents.length} document
                 {folder.documents.length === 1 ? '' : 's'}
               </small>
             </span>
@@ -152,7 +120,7 @@ export function DocumentsSection() {
       {openFolder && (
         <Modal title={openFolder.name} onClose={() => setOpenFolder(null)}>
           <p className="demo-note">
-            {openFolder.country} / {openFolder.name}
+            {openFolder.name}
           </p>
           {openFolder.documents.map((document) => (
             <div className="document-row" key={document.id}>

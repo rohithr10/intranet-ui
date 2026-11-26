@@ -38,11 +38,7 @@ const MENUS: [MenuName, typeof MessageSquare][] = [
 ];
 
 function Mark() {
-  return (
-    <span className="mark" aria-hidden="true">
-      ≋
-    </span>
-  );
+  return <img className="brand-logo" src="/logo.webp" alt="Urbaser Sumeet" />;
 }
 
 /**
@@ -120,7 +116,7 @@ export function PortalPage() {
           {!collapsed && (
             <span>
               {options.text('portal.brand_name', 'urbaser')}
-              <span className="brand-plus"> {options.text('portal.brand_suffix', 'connect')}</span>
+              <span className="brand-plus"> {options.text('portal.brand_suffix', 'sumeet')}</span>
             </span>
           )}
         </div>
@@ -229,12 +225,12 @@ export function PortalPage() {
                   ⏏
                 </button>
               </div>
-            ) : (
+            ) : null /* (
               <Link className="global-search" to="/login">
                 <LogIn size={16} />
                 <span>Sign in</span>
               </Link>
-            )}
+            ) */}
 
             <button
               aria-label="Help"
@@ -319,7 +315,7 @@ export function PortalPage() {
             <div>
               <Mark /> {options.text('portal.footer_note', 'Connected by purpose. Powered by people.')}
             </div>
-            <span>URBASER CONNECT © {new Date().getFullYear()}</span>
+            <span>URBASER SUMEET © {new Date().getFullYear()}</span>
           </footer>
         </main>
       </div>
@@ -327,7 +323,7 @@ export function PortalPage() {
       {peopleDialog && <PeopleDialog title={peopleDialog} onClose={() => setPeopleDialog(null)} />}
 
       {helpOpen && (
-        <Modal title="Welcome to Urbaser Connect" onClose={() => setHelpOpen(false)}>
+        <Modal title="Welcome to Urbaser Sumeet" onClose={() => setHelpOpen(false)}>
           <p className="article-body">
             Your connected workspace for news, applications, shared knowledge and people. Use the left menu to
             explore, or search within each section to find what you need. Everything you see here is managed in
