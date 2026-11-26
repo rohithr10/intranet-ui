@@ -1,23 +1,15 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
-  Activity,
   ArrowUpRight,
   FileText,
   Gauge,
-  Image,
-  KeyRound,
   LayoutGrid,
   LogOut,
   Menu,
   Moon,
   Newspaper,
-  Settings,
-  ShieldCheck,
-  Sliders,
   Sun,
-  Tags,
-  Users,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { initialsOf } from '../lib/format';
@@ -32,23 +24,10 @@ interface NavEntry {
 }
 
 const NAV: NavEntry[] = [
-  { to: '/admin', label: 'Dashboard', icon: Gauge, permission: PERMISSIONS.DASHBOARD_VIEW },
-  { to: '/admin/users', label: 'User Management', icon: Users, permission: PERMISSIONS.USERS_VIEW },
-  { to: '/admin/roles', label: 'Role Management', icon: ShieldCheck, permission: PERMISSIONS.ROLES_VIEW },
-  { to: '/admin/permissions', label: 'Permissions', icon: KeyRound, permission: PERMISSIONS.PERMISSIONS_VIEW },
-  { to: '/admin/services', label: 'Service Management', icon: LayoutGrid, permission: PERMISSIONS.SERVICES_VIEW },
-  { to: '/admin/options', label: 'Application Options', icon: Sliders, permission: PERMISSIONS.OPTIONS_VIEW },
-  { to: '/admin/content', label: 'Content Management', icon: FileText, permission: PERMISSIONS.CONTENT_VIEW },
-  { to: '/admin/news', label: 'News Management', icon: Newspaper, permission: PERMISSIONS.NEWS_VIEW },
-  {
-    to: '/admin/tags',
-    label: 'Tags Management',
-    icon: Tags,
-    permission: [PERMISSIONS.NEWS_TAGS_MANAGE, PERMISSIONS.NEWS_VIEW],
-  },
-  { to: '/admin/media', label: 'Media Library', icon: Image, permission: PERMISSIONS.MEDIA_VIEW },
-  { to: '/admin/activity', label: 'Activity Logs', icon: Activity, permission: PERMISSIONS.AUDIT_VIEW },
-  { to: '/admin/settings', label: 'Settings', icon: Settings, permission: null },
+  { to: '/admin', label: 'Overview', icon: Gauge, permission: PERMISSIONS.DASHBOARD_VIEW },
+  { to: '/admin/services', label: 'Manage Applications', icon: LayoutGrid, permission: PERMISSIONS.SERVICES_VIEW },
+  { to: '/admin/content', label: 'Manage Documents', icon: FileText, permission: PERMISSIONS.CONTENT_VIEW },
+  { to: '/admin/news', label: 'Manage News', icon: Newspaper, permission: PERMISSIONS.NEWS_VIEW },
 ];
 
 /**
