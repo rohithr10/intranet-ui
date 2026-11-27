@@ -104,8 +104,8 @@ export function ApplicationsSection({ activeTab, onTabChange }: Props) {
               key={service.id}
               onClick={() => {
                 // A configured service opens its real system; one without a URL
-                // explains itself instead of doing nothing.
-                if (service.url) {
+                // (or '#') explains itself instead of doing nothing.
+                if (service.url && service.url !== '#') {
                   window.open(service.url, '_blank', 'noopener,noreferrer');
                   return;
                 }
@@ -113,7 +113,15 @@ export function ApplicationsSection({ activeTab, onTabChange }: Props) {
               }}
             >
               <span className={`app-icon app-color-${index % 6}`}>
-                <Icon size={25} strokeWidth={1.5} />
+                {service.thumbnailUrl ? (
+                  <img
+                    src={service.thumbnailUrl}
+                    alt={service.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }}
+                  />
+                ) : (
+                  <Icon size={25} strokeWidth={1.5} />
+                )}
               </span>
               <span className="app-kind">{service.category || currentTab}</span>
               <div>
@@ -149,11 +157,25 @@ export function ApplicationsSection({ activeTab, onTabChange }: Props) {
         <Modal title={selected.name} onClose={() => setSelected(null)}>
           <p className="demo-note">
             {selected.category} · {selected.tab}
+            {selected.departmentOwner ? ` · ${selected.departmentOwner}` : ''}
           </p>
           <p className="article-body">
-            {selected.description ||
-              'This service has no description yet. An administrator can add one, and a link to the real system, in Service Management.'}
+            {selected.details ||
+              selected.description ||
+              'This service has no description yet. An administrator can add one, and a link to the real system, in Manage Applications.'}
           </p>
+          {selected.features && selected.features.length > 0 && (
+            <ul className="article-body" style={{ paddingLeft: 20, marginTop: 12 }}>
+              {selected.features.map((feature, idx) => (
+                <li key={idx}>{feature}</li>
+              ))}
+            </ul>
+          )}
+          {selected.contactEmail && (
+            <p className="demo-note" style={{ marginTop: 12 }}>
+              Contact: <a href={`mailto:${selected.contactEmail}`}>{selected.contactEmail}</a>
+            </p>
+          )}
         </Modal>
       )}
     </section>

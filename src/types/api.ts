@@ -91,6 +91,11 @@ export interface Service {
   name: string;
   key: string;
   description: string;
+  details?: string;
+  features?: string[];
+  departmentOwner?: string;
+  contactEmail?: string;
+  thumbnailUrl?: string;
   icon: string;
   category: string;
   tab: string;
@@ -258,6 +263,11 @@ export interface PublicService {
   name: string;
   key: string;
   description: string;
+  details?: string;
+  features?: string[];
+  departmentOwner?: string;
+  contactEmail?: string;
+  thumbnailUrl?: string;
   icon: string;
   category: string;
   tab: string;

@@ -3,8 +3,8 @@ import { ExternalLink, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api, ApiError, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../lib/toast';
-import { resolveIcon, ICON_NAMES } from '../lib/icons';
-import { usePaginatedList, useResource } from './components/useResource';
+import { resolveIcon } from '../lib/icons';
+import { usePaginatedList } from './components/useResource';
 import {
   ConfirmDialog,
   Dialog,
@@ -20,40 +20,52 @@ import {
   useDebounced,
 } from './components/ui';
 import { PERMISSIONS } from './permissions';
-import type { Role, Service, ServiceStatus, ServiceVisibility } from '../types/api';
+import type { MediaItem, Service, ServiceStatus, ServiceVisibility } from '../types/api';
 
 interface FormState {
   name: string;
   key: string;
-  description: string;
-  icon: string;
-  category: string;
   tab: string;
+  category: string;
+  description: string;
+  details: string;
+  featuresText: string;
+  departmentOwner: string;
+  contactEmail: string;
   url: string;
+  order: number;
+  thumbnailUrl: string;
+  icon: string;
   status: ServiceStatus;
   visibility: ServiceVisibility;
   roles: string[];
-  configText: string;
-  order: number;
+  config: Record<string, unknown>;
 }
+
+const CATEGORY_OPTIONS = ['EMPLOYEE PORTAL', 'GENERAL', 'CYBERSECURITY', 'OPERATIONS', 'CORPORATE'];
 
 const EMPTY: FormState = {
   name: '',
   key: '',
+  tab: 'EMPLOYEE PORTAL',
+  category: '',
   description: '',
-  icon: 'LayoutGrid',
-  category: 'GENERAL',
-  tab: 'GENERAL',
+  details: '',
+  featuresText: '',
+  departmentOwner: '',
+  contactEmail: '',
   url: '',
+  order: 10,
+  thumbnailUrl: '',
+  icon: 'LayoutGrid',
   status: 'enabled',
   visibility: 'public',
   roles: [],
-  configText: '{}',
-  order: 0,
+  config: {},
 };
 
 /**
- * Service Management. The status toggle is not cosmetic: a disabled service is
+ * Manage Applications. The status toggle is not cosmetic: a disabled service is
  * filtered out of the public API, so the portal tile disappears for everyone.
  */
 export function ServicesPage() {
@@ -71,12 +83,12 @@ export function ServicesPage() {
     search: debouncedSearch || undefined,
     status: status || undefined,
   });
-  const roles = useResource<{ roles: Role[] }>('/roles', can(PERMISSIONS.ROLES_VIEW));
 
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Service | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [uploadingThumb, setUploadingThumb] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Service | null>(null);
@@ -94,50 +106,75 @@ export function ServicesPage() {
     setForm({
       name: service.name,
       key: service.key,
-      description: service.description ?? '',
-      icon: service.icon ?? 'LayoutGrid',
+      tab: service.tab || 'EMPLOYEE PORTAL',
       category: service.category ?? '',
-      tab: service.tab ?? 'GENERAL',
+      description: service.description ?? '',
+      details: service.details ?? '',
+      featuresText: (service.features ?? []).join('\n'),
+      departmentOwner: service.departmentOwner ?? '',
+      contactEmail: service.contactEmail ?? '',
       url: service.url ?? '',
+      order: service.order ?? 10,
+      thumbnailUrl: service.thumbnailUrl ?? '',
+      icon: service.icon ?? 'LayoutGrid',
       status: service.status,
       visibility: service.visibility,
       roles: (service.roles ?? []).map((role) => role._id),
-      configText: JSON.stringify(service.config ?? {}, null, 2),
-      order: service.order ?? 0,
+      config: service.config ?? {},
     });
     setFormError(null);
     setFieldError(null);
     setEditing(service);
   }
 
+  async function handleThumbnailChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setUploadingThumb(true);
+    setFormError(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'applications');
+      const uploaded = await api.upload<{ media: MediaItem }>('/media', formData);
+      setForm((prev) => ({ ...prev, thumbnailUrl: uploaded.media.url }));
+      toast.success('Thumbnail uploaded');
+    } catch (err) {
+      setFormError(errorMessage(err, 'Could not upload thumbnail'));
+    } finally {
+      setUploadingThumb(false);
+    }
+  }
+
   async function save(event: React.FormEvent) {
     event.preventDefault();
-
-    let config: Record<string, unknown>;
-    try {
-      config = form.configText.trim() ? (JSON.parse(form.configText) as Record<string, unknown>) : {};
-    } catch {
-      setFieldError('config');
-      setFormError('Configuration must be valid JSON');
-      return;
-    }
 
     setSaving(true);
     setFormError(null);
     setFieldError(null);
     try {
+      const features = form.featuresText
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+
       const payload = {
         name: form.name,
         key: form.key || undefined,
-        description: form.description,
-        icon: form.icon,
-        category: form.category,
         tab: form.tab.toUpperCase(),
+        category: form.category,
+        description: form.description,
+        details: form.details,
+        features,
+        departmentOwner: form.departmentOwner,
+        contactEmail: form.contactEmail,
+        thumbnailUrl: form.thumbnailUrl,
+        icon: form.icon,
         url: form.url,
         status: form.status,
         visibility: form.visibility,
         roles: form.roles,
-        config,
+        config: form.config,
         order: Number(form.order) || 0,
       };
       if (creating) {
@@ -151,7 +188,7 @@ export function ServicesPage() {
       setEditing(null);
       list.reload();
     } catch (err) {
-      setFormError(errorMessage(err, 'The service could not be saved'));
+      setFormError(errorMessage(err, 'The application could not be saved'));
       if (err instanceof ApiError && err.field) setFieldError(err.field);
     } finally {
       setSaving(false);
@@ -188,18 +225,17 @@ export function ServicesPage() {
   }
 
   const dialogOpen = creating || Boolean(editing);
-  const roleOptions = roles.data?.roles ?? [];
 
   return (
     <>
       <PageHeader
         eyebrow="APPLICATIONS"
-        title="Service Management"
-        description="The application tiles in the portal. Disabling a service removes it from the portal immediately."
+        title="Manage Applications"
+        description="The application tiles in the portal. Disabling an application removes it from the portal immediately."
         actions={
           can(PERMISSIONS.SERVICES_CREATE) ? (
             <button className="primary" onClick={openCreate}>
-              <Plus size={15} /> New service
+              <Plus size={15} /> Add Application
             </button>
           ) : null
         }
@@ -328,7 +364,7 @@ export function ServicesPage() {
       {dialogOpen && (
         <Dialog
           wide
-          title={creating ? 'New service' : `Edit ${editing?.name}`}
+          title={creating ? 'Add Intranet Application' : `Edit ${editing?.name}`}
           onClose={() => {
             setCreating(false);
             setEditing(null);
@@ -341,119 +377,138 @@ export function ServicesPage() {
                   setCreating(false);
                   setEditing(null);
                 }}
-                disabled={saving}
+                disabled={saving || uploadingThumb}
               >
                 Cancel
               </button>
-              <button className="primary" type="submit" form="service-form" disabled={saving}>
-                {saving ? <Loader2 size={15} className="spin" /> : null} {creating ? 'Create service' : 'Save service'}
+              <button className="primary" type="submit" form="service-form" disabled={saving || uploadingThumb}>
+                {saving ? <Loader2 size={15} className="spin" /> : null} {creating ? 'Add Application' : 'Save Application'}
               </button>
             </>
           }
         >
+          <p className="admin-muted" style={{ marginTop: 0, marginBottom: 16 }}>
+            Register new portal service or enterprise tool
+          </p>
           <form id="service-form" onSubmit={save} className="form-grid">
-            <Field label="Service name" required>
-              <input required minLength={2} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-            </Field>
-            <Field
-              label="Key"
-              hint="Stable identifier. Generated from the name if left blank."
-              error={fieldError === 'key' ? formError ?? undefined : undefined}
-            >
-              <input value={form.key} onChange={(event) => setForm({ ...form, key: event.target.value })} pattern="[a-z0-9-]+" />
-            </Field>
-
-            <Field label="Description" hint="Shown in the tile dialog when the service has no URL.">
-              <textarea rows={2} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
-            </Field>
-
-            <Field label="Icon">
-              <select value={form.icon} onChange={(event) => setForm({ ...form, icon: event.target.value })}>
-                {ICON_NAMES.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            <Field label="Category" hint="Small label above the tile title.">
-              <input value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} />
-            </Field>
-
-            <Field label="Portal tab" hint="Tabs in the Applications section are built from this field.">
-              <input value={form.tab} onChange={(event) => setForm({ ...form, tab: event.target.value })} />
-            </Field>
-
-            <Field label="Target URL" hint="Leave blank to open an information dialog instead.">
-              <input type="url" value={form.url} onChange={(event) => setForm({ ...form, url: event.target.value })} placeholder="https://" />
-            </Field>
-
-            <Field label="Status">
-              <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as ServiceStatus })}>
-                <option value="enabled">Enabled</option>
-                <option value="disabled">Disabled</option>
-              </select>
-            </Field>
-
-            <Field
-              label="Visibility"
-              hint="Public: everyone. Authenticated: signed-in staff. Restricted: only the roles selected below."
-            >
-              <select
-                value={form.visibility}
-                onChange={(event) => setForm({ ...form, visibility: event.target.value as ServiceVisibility })}
-              >
-                <option value="public">Public</option>
-                <option value="authenticated">Authenticated</option>
-                <option value="restricted">Restricted to roles</option>
-              </select>
-            </Field>
-
-            <Field label="Display order">
+            <Field label="Application Title" required>
               <input
-                type="number"
-                min={0}
-                value={form.order}
-                onChange={(event) => setForm({ ...form, order: Number(event.target.value) })}
+                required
+                minLength={2}
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                placeholder="e.g. Travel & Expense Desk"
               />
             </Field>
 
-            {form.visibility === 'restricted' && (
-              <Field label="Roles with access" hint="Only these roles will see the tile.">
-                <div className="checkbox-list">
-                  {roleOptions.map((role) => (
-                    <label key={role._id}>
-                      <input
-                        type="checkbox"
-                        checked={form.roles.includes(role._id)}
-                        onChange={(event) =>
-                          setForm({
-                            ...form,
-                            roles: event.target.checked
-                              ? [...form.roles, role._id]
-                              : form.roles.filter((id) => id !== role._id),
-                          })
-                        }
-                      />
-                      <span>{role.name}</span>
-                    </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <Field label="Category" required>
+                <select value={form.tab} onChange={(event) => setForm({ ...form, tab: event.target.value })}>
+                  {CATEGORY_OPTIONS.includes(form.tab)
+                    ? null
+                    : form.tab && (
+                        <option key={form.tab} value={form.tab}>
+                          {form.tab}
+                        </option>
+                      )}
+                  {CATEGORY_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
                   ))}
-                </div>
+                </select>
               </Field>
-            )}
+              <Field label="Badge / Sub-Label">
+                <input
+                  value={form.category}
+                  onChange={(event) => setForm({ ...form, category: event.target.value })}
+                  placeholder="e.g. Finance & Claims"
+                />
+              </Field>
+            </div>
 
-            <Field
-              label="Configuration (JSON)"
-              hint="Service-specific settings. Must be a JSON object."
-              error={fieldError === 'config' ? formError ?? undefined : undefined}
-            >
-              <textarea
-                rows={4}
-                className="mono"
-                value={form.configText}
-                onChange={(event) => setForm({ ...form, configText: event.target.value })}
+            <Field label="Short Description">
+              <input
+                value={form.description}
+                onChange={(event) => setForm({ ...form, description: event.target.value })}
+                placeholder="Brief 1-line summary for card"
               />
+            </Field>
+
+            <Field label="Full Details (shown in (i) modal)">
+              <textarea
+                rows={3}
+                value={form.details}
+                onChange={(event) => setForm({ ...form, details: event.target.value })}
+                placeholder="Detailed purpose and instructions..."
+              />
+            </Field>
+
+            <Field label="Key Features (One per line)">
+              <textarea
+                rows={3}
+                value={form.featuresText}
+                onChange={(event) => setForm({ ...form, featuresText: event.target.value })}
+                placeholder={'Instant receipt upload\nWorkflow approval\nCurrency conversion'}
+              />
+            </Field>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <Field label="Department Owner">
+                <input
+                  value={form.departmentOwner}
+                  onChange={(event) => setForm({ ...form, departmentOwner: event.target.value })}
+                  placeholder="e.g. Corporate Finance"
+                />
+              </Field>
+              <Field label="Contact Email" error={fieldError === 'contactEmail' ? formError ?? undefined : undefined}>
+                <input
+                  type="email"
+                  value={form.contactEmail}
+                  onChange={(event) => setForm({ ...form, contactEmail: event.target.value })}
+                  placeholder="finance@urbaser.com"
+                />
+              </Field>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 0.7fr', gap: 14 }}>
+              <Field label="Target URL / Portal Link" error={fieldError === 'url' ? formError ?? undefined : undefined}>
+                <input
+                  value={form.url}
+                  onChange={(event) => setForm({ ...form, url: event.target.value })}
+                  placeholder="https://app.urbaser.com/ or #"
+                />
+              </Field>
+              <Field label="Display Order">
+                <input
+                  type="number"
+                  min={0}
+                  value={form.order}
+                  onChange={(event) => setForm({ ...form, order: Number(event.target.value) })}
+                />
+              </Field>
+            </div>
+
+            <Field label="Upload Custom Card Thumbnail (Optional)">
+              <input type="file" accept="image/*" onChange={(event) => void handleThumbnailChange(event)} disabled={uploadingThumb} />
+              {uploadingThumb && <small className="admin-muted">Uploading thumbnail…</small>}
+              {form.thumbnailUrl && !uploadingThumb && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                  <img
+                    src={form.thumbnailUrl}
+                    alt="Thumbnail preview"
+                    style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6 }}
+                  />
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => setForm({ ...form, thumbnailUrl: '' })}
+                    style={{ padding: '4px 10px', fontSize: 12 }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
             </Field>
 
             {formError && !fieldError && (
