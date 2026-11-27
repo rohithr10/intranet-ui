@@ -45,9 +45,6 @@ export function LoginPage() {
       <div className="auth-card">
         <div className="auth-brand">
           <img className="brand-logo" src="/logo.webp" alt="Urbaser Sumeet" />
-          <span>
-            urbaser<span className="brand-plus"> sumeet</span>
-          </span>
         </div>
 
         <h1>Sign in</h1>

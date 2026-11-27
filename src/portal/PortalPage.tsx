@@ -113,12 +113,6 @@ export function PortalPage() {
       <aside className={collapsed ? 'sidebar collapsed' : 'sidebar'}>
         <div className="sidebar-brand">
           <Mark />
-          {!collapsed && (
-            <span>
-              {options.text('portal.brand_name', 'urbaser')}
-              <span className="brand-plus"> {options.text('portal.brand_suffix', 'sumeet')}</span>
-            </span>
-          )}
         </div>
 
         <button

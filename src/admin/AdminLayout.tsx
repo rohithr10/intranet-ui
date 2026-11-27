@@ -65,9 +65,6 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       <aside className="admin-sidebar">
         <div className="admin-brand">
           <img className="brand-logo" src="/logo.webp" alt="Urbaser Sumeet" />
-          <span>
-            urbaser<span className="brand-plus"> sumeet</span>
-          </span>
         </div>
 
         <nav aria-label="Admin navigation">
