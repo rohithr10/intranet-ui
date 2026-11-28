@@ -12,7 +12,10 @@ export interface TagSelection {
 }
 
 interface Props {
+  inputId?: string;
   tags: Tag[];
+  loading?: boolean;
+  error?: string | null;
   value: TagSelection;
   onChange: (value: TagSelection) => void;
   /** Called after a tag is created so the caller can refresh its tag list. */
@@ -30,25 +33,35 @@ interface Props {
  * the chip shows its real colour — and if the article is then abandoned, an
  * unused tag is harmless and deletable.
  */
-export function TagSelector({ tags, value, onChange, onTagCreated, canCreate }: Props) {
+export function TagSelector({ inputId, tags, loading, error, value, onChange, onTagCreated, canCreate }: Props) {
   const toast = useToast();
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const [recentTags, setRecentTags] = useState<Tag[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const allTags = useMemo(() => {
+    const byId = new Map<string, Tag>();
+    for (const tag of tags) byId.set(tag._id, tag);
+    for (const tag of recentTags) {
+      if (!byId.has(tag._id)) byId.set(tag._id, tag);
+    }
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  }, [tags, recentTags]);
 
   const selectedIds = new Set(value.ids);
   const needle = query.trim().toLowerCase();
 
   const matches = useMemo(
-    () => tags.filter((tag) => !needle || tag.name.toLowerCase().includes(needle)).slice(0, 40),
-    [tags, needle],
+    () => allTags.filter((tag) => !needle || tag.name.toLowerCase().includes(needle)),
+    [allTags, needle],
   );
 
-  const exactExists = tags.some((tag) => tag.name.toLowerCase() === needle);
+  const exactExists = allTags.some((tag) => tag.name.toLowerCase() === needle);
   const pendingExists = value.newNames.some((name) => name.toLowerCase() === needle);
   const canOfferCreate = canCreate && needle.length > 0 && !exactExists && !pendingExists;
 
-  const selectedTags = tags.filter((tag) => selectedIds.has(tag._id));
+  const selectedTags = allTags.filter((tag) => selectedIds.has(tag._id));
 
   function toggle(tag: Tag) {
     onChange(
@@ -67,8 +80,12 @@ export function TagSelector({ tags, value, onChange, onTagCreated, canCreate }: 
       // same name, so two authors racing cannot produce a duplicate.
       const data = await api.post<{ tag: Tag }>('/tags', { name });
       const tag = data.tag;
+      setRecentTags((prev) => (prev.some((t) => t._id === tag._id) ? prev : [...prev, tag]));
       onTagCreated?.(tag);
-      onChange({ ...value, ids: [...value.ids, tag._id] });
+      onChange({
+        ...value,
+        ids: selectedIds.has(tag._id) ? value.ids : [...value.ids, tag._id],
+      });
       setQuery('');
       inputRef.current?.focus();
       toast.success(`Tag "${tag.name}" is ready`);
@@ -108,9 +125,10 @@ export function TagSelector({ tags, value, onChange, onTagCreated, canCreate }: 
       </div>
 
       <div className="tag-search">
-        <label className="searchbox">
+        <div className="searchbox">
           <Search size={15} />
           <input
+            id={inputId}
             ref={inputRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -123,7 +141,7 @@ export function TagSelector({ tags, value, onChange, onTagCreated, canCreate }: 
               }
             }}
           />
-        </label>
+        </div>
         {canOfferCreate && (
           <button type="button" className="ghost" onClick={() => void createTag()} disabled={creating}>
             {creating ? <Loader2 size={14} className="spin" /> : <Plus size={14} />} Create “{query.trim()}”
@@ -132,20 +150,31 @@ export function TagSelector({ tags, value, onChange, onTagCreated, canCreate }: 
       </div>
 
       <div className="tag-options">
-        {matches.map((tag) => (
-          <button
-            type="button"
-            key={tag._id}
-            className={selectedIds.has(tag._id) ? 'tag-option selected' : 'tag-option'}
-            aria-pressed={selectedIds.has(tag._id)}
-            onClick={() => toggle(tag)}
-          >
-            {selectedIds.has(tag._id) && <Check size={13} />}
-            <span>{tag.name}</span>
-            <small>{tag.newsCount}</small>
-          </button>
-        ))}
-        {matches.length === 0 && <span className="admin-muted">No tags match “{query}”.</span>}
+        {loading && allTags.length === 0 ? (
+          <span className="admin-muted">Loading existing tags…</span>
+        ) : error && allTags.length === 0 ? (
+          <span className="admin-muted">{error}</span>
+        ) : matches.length > 0 ? (
+          matches.map((tag) => (
+            <button
+              type="button"
+              key={tag._id}
+              className={selectedIds.has(tag._id) ? 'tag-option selected' : 'tag-option'}
+              aria-pressed={selectedIds.has(tag._id)}
+              onClick={() => toggle(tag)}
+            >
+              {selectedIds.has(tag._id) && <Check size={13} />}
+              <span>{tag.name}</span>
+              <small>{tag.newsCount}</small>
+            </button>
+          ))
+        ) : allTags.length === 0 ? (
+          <span className="admin-muted">
+            {canCreate ? 'No existing tags yet. Type a name above to create one.' : 'No existing tags yet.'}
+          </span>
+        ) : (
+          <span className="admin-muted">No tags match “{query}”.</span>
+        )}
       </div>
     </div>
   );

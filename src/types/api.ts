@@ -56,6 +56,7 @@ export interface AdminUser {
   phone: string;
   showInDirectory: boolean;
   mustChangePassword: boolean;
+  passwordResetRequestedAt?: string | null;
   initials?: string;
   lastLoginAt: string | null;
   createdAt: string;

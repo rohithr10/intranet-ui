@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Archive, CalendarClock, Eye, Loader2, Pencil, Plus, Send, Trash2, Undo2 } from 'lucide-react';
 import { api, ApiError, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../lib/toast';
 import { formatDateTime } from '../lib/format';
-import { usePaginatedList } from './components/useResource';
+import { usePaginatedList, useResource } from './components/useResource';
+import { FolderSelector } from './components/FolderSelector';
 import { MediaPicker } from './components/MediaPicker';
 import { TagSelector, type TagSelection } from './components/TagSelector';
 import {
@@ -29,7 +30,6 @@ interface FormState {
   summary: string;
   body: string;
   category: string;
-  country: string;
   order: number;
   attachment: MediaItem | null;
   tags: TagSelection;
@@ -41,7 +41,6 @@ const EMPTY: FormState = {
   summary: '',
   body: '',
   category: '',
-  country: 'URBASER GROUP',
   order: 0,
   attachment: null,
   tags: { ids: [], newNames: [] },
@@ -49,8 +48,7 @@ const EMPTY: FormState = {
 
 /**
  * Content Management — the portal's Documents section. `category` is the folder
- * the item appears in and `country` is the country tab, so creating content
- * here is what creates folders there.
+ * the item appears in, so creating content here is what creates folders there.
  */
 export function ContentPage() {
   const { can } = useAuth();
@@ -58,7 +56,7 @@ export function ContentPage() {
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [country, setCountry] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebounced(search);
 
@@ -67,9 +65,10 @@ export function ContentPage() {
     limit: 20,
     search: debouncedSearch || undefined,
     status: status || undefined,
-    country: country || undefined,
+    category: categoryFilter || undefined,
   });
-  const tags = usePaginatedList<Tag>('/tags', { page: 1, limit: 200, withCounts: true });
+  const categories = useResource<{ categories: string[] }>('/content/categories');
+  const tags = usePaginatedList<Tag>('/tags', { page: 1, limit: 100, withCounts: true });
 
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AdminContent | null>(null);
@@ -99,7 +98,6 @@ export function ContentPage() {
       summary: item.summary ?? '',
       body: item.body ?? '',
       category: item.category,
-      country: item.country,
       order: item.order ?? 0,
       attachment: item.attachment,
       tags: { ids: (item.tags ?? []).filter(Boolean).map((tag) => tag._id), newNames: [] },
@@ -111,17 +109,24 @@ export function ContentPage() {
 
   async function save(event: React.FormEvent, publishNow: boolean) {
     event.preventDefault();
+    const trimmedCategory = form.category.trim();
+    if (!trimmedCategory) {
+      setFieldError('category');
+      setFormError('A folder/category is required');
+      return;
+    }
+
     setSaving(true);
     setFormError(null);
     setFieldError(null);
     try {
+      const trimmedSlug = form.slug.trim();
       const payload = {
         title: form.title,
-        ...(form.slug ? { slug: form.slug } : {}),
+        ...(trimmedSlug ? { slug: trimmedSlug } : {}),
         summary: form.summary,
         body: form.body,
-        category: form.category,
-        country: form.country,
+        category: trimmedCategory,
         order: Number(form.order) || 0,
         attachment: form.attachment?._id ?? null,
         tags: form.tags,
@@ -138,6 +143,7 @@ export function ContentPage() {
       setCreating(false);
       setEditing(null);
       list.reload();
+      categories.reload();
     } catch (err) {
       setFormError(errorMessage(err, 'The content could not be saved'));
       if (err instanceof ApiError && err.field) setFieldError(err.field);
@@ -183,6 +189,7 @@ export function ContentPage() {
       toast.success(`"${deleting.title}" was deleted`);
       setDeleting(null);
       list.reload();
+      categories.reload();
     } catch (err) {
       toast.error(errorMessage(err, 'The content could not be deleted'));
     } finally {
@@ -191,14 +198,21 @@ export function ContentPage() {
   }
 
   const dialogOpen = creating || Boolean(editing);
-  const countries = [...new Set((list.data?.items ?? []).map((item) => item.country))].sort();
+  const existingFolders = useMemo(() => {
+    const unique = new Map<string, string>();
+    for (const raw of categories.data?.categories ?? []) {
+      const trimmed = raw.trim();
+      if (trimmed && !unique.has(trimmed)) unique.set(trimmed, trimmed);
+    }
+    return [...unique.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  }, [categories.data]);
 
   return (
     <>
       <PageHeader
         eyebrow="KNOWLEDGE"
         title="Content Management"
-        description="Documents in the portal's Documents section. The folder is the category; the country is the tab."
+        description="Documents in the portal's Documents section. The folder is the category."
         actions={
           can(PERMISSIONS.CONTENT_CREATE) ? (
             <button className="primary" onClick={openCreate}>
@@ -233,15 +247,15 @@ export function ContentPage() {
           <option value="archived">Archived</option>
         </select>
         <select
-          aria-label="Filter by country"
-          value={country}
+          aria-label="Filter by folder"
+          value={categoryFilter}
           onChange={(event) => {
-            setCountry(event.target.value);
+            setCategoryFilter(event.target.value);
             setPage(1);
           }}
         >
-          <option value="">All countries</option>
-          {countries.map((name) => (
+          <option value="">All folders</option>
+          {existingFolders.map((name) => (
             <option key={name} value={name}>
               {name}
             </option>
@@ -262,7 +276,6 @@ export function ContentPage() {
               <tr>
                 <th>Title</th>
                 <th>Folder</th>
-                <th>Country</th>
                 <th>Status</th>
                 <th>Published</th>
                 <th aria-label="Actions" />
@@ -279,7 +292,6 @@ export function ContentPage() {
                     </small>
                   </td>
                   <td>{item.category}</td>
-                  <td>{item.country}</td>
                   <td>
                     <StatusPill status={item.status} />
                   </td>
@@ -395,9 +407,14 @@ export function ContentPage() {
               </button>
               {canPublish && (
                 <button
+                  type="button"
                   className="primary"
                   disabled={saving}
-                  onClick={(event) => void save(event as unknown as React.FormEvent, true)}
+                  onClick={(event) => {
+                    const formEl = document.getElementById('content-form') as HTMLFormElement | null;
+                    if (formEl && !formEl.reportValidity()) return;
+                    void save(event as unknown as React.FormEvent, true);
+                  }}
                 >
                   <Send size={15} /> Save &amp; publish
                 </button>
@@ -410,16 +427,32 @@ export function ContentPage() {
               <input required minLength={2} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
             </Field>
 
-            <Field label="URL slug" hint="Generated from the title if left blank.">
+            <Field label="URL slug" hint="Generated from the title if left blank." error={fieldError === 'slug' ? formError ?? undefined : undefined}>
               <input value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} pattern="[a-z0-9-]+" />
             </Field>
 
-            <Field label="Folder / category" required hint="The folder this document appears in, e.g. “Code of Conduct”.">
-              <input required value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} />
-            </Field>
-
-            <Field label="Country" hint="The country tab in the Documents section.">
-              <input value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} />
+            <Field
+              label="Folder / category"
+              required
+              htmlFor="content-folder"
+              hint="Choose an existing folder or create a new one, e.g. “Code of Conduct”."
+              error={fieldError === 'category' ? formError ?? undefined : undefined}
+            >
+              <FolderSelector
+                key={editing?._id ?? 'new'}
+                id="content-folder"
+                folders={existingFolders}
+                loading={categories.loading}
+                value={form.category}
+                hasError={fieldError === 'category'}
+                onChange={(next) => {
+                  if (fieldError === 'category') {
+                    setFieldError(null);
+                    setFormError(null);
+                  }
+                  setForm({ ...form, category: next });
+                }}
+              />
             </Field>
 
             <Field label="Short description">
@@ -441,11 +474,14 @@ export function ContentPage() {
               />
             </Field>
 
-            <Field label="Tags">
+            <Field label="Tags" htmlFor="content-tags-search">
               <TagSelector
+                inputId="content-tags-search"
                 tags={tags.data?.items ?? []}
+                loading={tags.loading}
+                error={tags.error}
                 value={form.tags}
-                canCreate={can(PERMISSIONS.NEWS_TAGS_MANAGE)}
+                canCreate={can(PERMISSIONS.NEWS_TAGS_MANAGE) || can(PERMISSIONS.NEWS_CREATE) || can(PERMISSIONS.NEWS_EDIT)}
                 onChange={(value) => setForm({ ...form, tags: value })}
                 onTagCreated={() => tags.reload()}
               />
@@ -478,7 +514,7 @@ export function ContentPage() {
       {preview && (
         <Dialog title={preview.title} onClose={() => setPreview(null)} wide>
           <p className="demo-note">
-            {preview.country} / {preview.category} · {preview.status}
+            {preview.category} · {preview.status}
           </p>
           <p className="article-body">{preview.summary}</p>
           <div className="article-body" dangerouslySetInnerHTML={{ __html: preview.body }} />

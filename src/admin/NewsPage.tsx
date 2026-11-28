@@ -22,17 +22,13 @@ import {
   useDebounced,
 } from './components/ui';
 import { PERMISSIONS } from './permissions';
-import type { AdminNews, MediaItem, NewsScope, PublishStatus, Tag } from '../types/api';
+import type { AdminNews, MediaItem, PublishStatus, Tag } from '../types/api';
 
 interface FormState {
   title: string;
   slug: string;
   summary: string;
   body: string;
-  category: string;
-  scope: NewsScope;
-  seoTitle: string;
-  seoDescription: string;
   isFeatured: boolean;
   featuredImage: MediaItem | null;
   tags: TagSelection;
@@ -43,10 +39,6 @@ const EMPTY: FormState = {
   slug: '',
   summary: '',
   body: '',
-  category: 'GENERAL',
-  scope: 'Global',
-  seoTitle: '',
-  seoDescription: '',
   isFeatured: false,
   featuredImage: null,
   tags: { ids: [], newNames: [] },
@@ -63,7 +55,6 @@ export function NewsPage() {
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [scope, setScope] = useState('');
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebounced(search);
 
@@ -72,9 +63,8 @@ export function NewsPage() {
     limit: 20,
     search: debouncedSearch || undefined,
     status: status || undefined,
-    scope: scope || undefined,
   });
-  const tags = usePaginatedList<Tag>('/tags', { page: 1, limit: 200, withCounts: true });
+  const tags = usePaginatedList<Tag>('/tags', { page: 1, limit: 100, withCounts: true });
 
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<AdminNews | null>(null);
@@ -95,6 +85,7 @@ export function NewsPage() {
     setFormError(null);
     setFieldError(null);
     setCreating(true);
+    tags.reload();
   }
 
   function openEdit(article: AdminNews) {
@@ -103,10 +94,6 @@ export function NewsPage() {
       slug: article.slug,
       summary: article.summary ?? '',
       body: article.body ?? '',
-      category: article.category ?? 'GENERAL',
-      scope: article.scope,
-      seoTitle: article.seoTitle ?? '',
-      seoDescription: article.seoDescription ?? '',
       isFeatured: article.isFeatured,
       featuredImage: article.featuredImage,
       tags: { ids: (article.tags ?? []).filter(Boolean).map((tag) => tag._id), newNames: [] },
@@ -114,6 +101,7 @@ export function NewsPage() {
     setFormError(null);
     setFieldError(null);
     setEditing(article);
+    tags.reload();
   }
 
   async function save(event: React.FormEvent, publishNow: boolean) {
@@ -122,15 +110,12 @@ export function NewsPage() {
     setFormError(null);
     setFieldError(null);
     try {
+      const trimmedSlug = form.slug.trim();
       const payload = {
         title: form.title,
-        ...(form.slug ? { slug: form.slug } : {}),
+        ...(trimmedSlug ? { slug: trimmedSlug } : {}),
         summary: form.summary,
         body: form.body,
-        category: form.category,
-        scope: form.scope,
-        seoTitle: form.seoTitle,
-        seoDescription: form.seoDescription,
         isFeatured: form.isFeatured,
         featuredImage: form.featuredImage?._id ?? null,
         tags: form.tags,
@@ -243,18 +228,6 @@ export function NewsPage() {
           <option value="published">Published</option>
           <option value="archived">Archived</option>
         </select>
-        <select
-          aria-label="Filter by scope"
-          value={scope}
-          onChange={(event) => {
-            setScope(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">Global and local</option>
-          <option value="Global">Global</option>
-          <option value="Local">Local</option>
-        </select>
       </div>
 
       {list.error ? (
@@ -281,7 +254,7 @@ export function NewsPage() {
                   <td>
                     <strong>{article.title}</strong>
                     <small>
-                      {article.category} · {article.scope}
+                      <code>{article.slug}</code>
                       {article.isFeatured ? ' · featured' : ''}
                     </small>
                   </td>
@@ -414,9 +387,14 @@ export function NewsPage() {
               </button>
               {canPublish && (
                 <button
+                  type="button"
                   className="primary"
                   disabled={saving}
-                  onClick={(event) => void save(event as unknown as React.FormEvent, true)}
+                  onClick={(event) => {
+                    const formEl = document.getElementById('news-form') as HTMLFormElement | null;
+                    if (formEl && !formEl.reportValidity()) return;
+                    void save(event as unknown as React.FormEvent, true);
+                  }}
                 >
                   <Send size={15} /> Save &amp; publish
                 </button>
@@ -441,17 +419,6 @@ export function NewsPage() {
               <textarea rows={10} value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} />
             </Field>
 
-            <Field label="Category" hint="The editorial label on the portal card.">
-              <input value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} />
-            </Field>
-
-            <Field label="Scope" hint="Matches the portal's Global / Local filter.">
-              <select value={form.scope} onChange={(event) => setForm({ ...form, scope: event.target.value as NewsScope })}>
-                <option value="Global">Global</option>
-                <option value="Local">Local</option>
-              </select>
-            </Field>
-
             <Field label="Featured image">
               <MediaPicker
                 value={form.featuredImage}
@@ -464,27 +431,23 @@ export function NewsPage() {
 
             <Field
               label="Tags"
+              htmlFor="news-tags-search"
               hint={
-                can(PERMISSIONS.NEWS_TAGS_MANAGE) || can(PERMISSIONS.NEWS_CREATE)
-                  ? 'Search existing tags, or type a new name and create it here.'
+                can(PERMISSIONS.NEWS_TAGS_MANAGE) || can(PERMISSIONS.NEWS_CREATE) || can(PERMISSIONS.NEWS_EDIT)
+                  ? 'Select from existing tags below, or type a new name and create it here.'
                   : 'Select from the existing tags.'
               }
             >
               <TagSelector
+                inputId="news-tags-search"
                 tags={tagList}
+                loading={tags.loading}
+                error={tags.error}
                 value={form.tags}
                 canCreate={can(PERMISSIONS.NEWS_TAGS_MANAGE) || can(PERMISSIONS.NEWS_CREATE) || can(PERMISSIONS.NEWS_EDIT)}
                 onChange={(value) => setForm({ ...form, tags: value })}
                 onTagCreated={() => tags.reload()}
               />
-            </Field>
-
-            <Field label="SEO title" hint="Falls back to the article title.">
-              <input maxLength={160} value={form.seoTitle} onChange={(event) => setForm({ ...form, seoTitle: event.target.value })} />
-            </Field>
-
-            <Field label="SEO description">
-              <textarea rows={2} maxLength={320} value={form.seoDescription} onChange={(event) => setForm({ ...form, seoDescription: event.target.value })} />
             </Field>
 
             <div className="form-row-toggles">
@@ -516,7 +479,7 @@ export function NewsPage() {
       {preview && (
         <Dialog title={preview.title} onClose={() => setPreview(null)} wide>
           <p className="demo-note">
-            {preview.status} · {preview.category} · {preview.scope} · {preview.author?.name ?? 'Unknown author'}
+            {preview.status} · {preview.author?.name ?? 'Unknown author'}
           </p>
           {preview.featuredImage && (
             <img className="article-image" src={preview.featuredImage.url} alt={preview.featuredImage.alt} />

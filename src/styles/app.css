@@ -98,14 +98,16 @@ textarea.mono, input.mono {
 /* ── Form controls ─────────────────────────────────────────────────────── */
 
 .field { display: block; margin-bottom: 16px; }
-.field > span:first-child {
+.field > span:first-child,
+.field > label:first-child {
   display: block;
   font-size: 13px;
   font-weight: 500;
   color: var(--secondary);
   margin-bottom: 7px;
 }
-.field > span em { color: #d9736e; font-style: normal; }
+.field > span em,
+.field > label em { color: #d9736e; font-style: normal; }
 .field input[type=text],
 .field input[type=email],
 .field input[type=password],
@@ -130,7 +132,8 @@ textarea.mono, input.mono {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
-.field input[aria-invalid=true] { border-color: #d9736e; }
+.field input[aria-invalid=true],
+.field select[aria-invalid=true] { border-color: #d9736e; }
 .field small {
   display: block;
   margin-top: 6px;
@@ -139,8 +142,51 @@ textarea.mono, input.mono {
   line-height: 1.5;
 }
 .field small.field-error { color: #e0817b; }
-.field-with-button { display: flex; align-items: center; gap: 6px; }
-.field-with-button input { flex: 1; }
+.field-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+.field-header-row label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--secondary);
+}
+.field-header-row .link-button { padding: 0; font-size: 12px; }
+.field-with-button { display: flex; align-items: center; gap: 8px; }
+.field-with-button input,
+.field-with-button select { flex: 1; min-width: 0; }
+.field-with-button button { flex-shrink: 0; white-space: nowrap; min-height: 44px; }
+.field-with-button button.ghost-button { min-height: 36px; padding: 6px 8px; }
+
+.folder-selector { display: flex; flex-direction: column; gap: 8px; }
+.folder-selector > small { margin-top: 0; }
+.folder-check-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--selected);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.folder-check-notice > svg { color: var(--highlight); flex-shrink: 0; }
+.folder-check-notice .link-button { margin-left: auto; padding: 0; font-size: 12px; }
+.folder-suggestions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.folder-suggestions .tag-option { padding: 4px 10px; font-size: 12px; }
 
 .form-error {
   margin: 4px 0 14px;
@@ -213,6 +259,36 @@ textarea.mono, input.mono {
 .auth-card h1 { font-size: 26px; font-weight: 500; margin: 28px 0 8px; letter-spacing: -.6px; }
 .auth-intro { font-size: 14px; color: var(--secondary); margin: 0 0 26px; line-height: 1.6; }
 .auth-submit { width: 100%; margin-top: 6px; }
+.auth-success {
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--selected);
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.auth-success p { margin: 0; }
+.auth-sublinks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+.auth-sublinks .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  text-decoration: none;
+}
+.auth-sublinks .link-button:hover { text-decoration: underline; }
+.tab-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.reset-link-panel { display: flex; flex-direction: column; gap: 12px; }
+.reset-link-box { display: flex; flex-direction: column; gap: 6px; }
+.reset-requested-note { color: var(--highlight) !important; }
 .auth-footer {
   display: flex;
   align-items: center;

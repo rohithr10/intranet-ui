@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyRound, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, KeyRound, Loader2, ShieldCheck } from 'lucide-react';
 import { api, ApiError, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../lib/toast';
@@ -8,8 +8,8 @@ import { Field, PageHeader } from './components/ui';
 import { PERMISSIONS } from './permissions';
 
 /**
- * Settings. Account self-service plus a read-only view of the effective
- * permissions, which is the quickest answer to "why can't I do X?".
+ * Account & Change Password. Self-service password change plus a read-only view
+ * of effective permissions.
  */
 export function SettingsPage() {
   const { user, can, refresh } = useAuth();
@@ -18,6 +18,9 @@ export function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,10 +53,17 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="SYSTEM"
-        title="Settings"
-        description="Your account, and what your role allows."
+        eyebrow="ACCOUNT"
+        title="Change Password"
+        description="Update your password, inspect your account details, and review what your role allows."
       />
+
+      {user?.mustChangePassword && (
+        <div className="folder-check-notice" role="status" style={{ marginBottom: 18 }}>
+          <AlertCircle size={16} />
+          <span>An administrator asked you to change your password. Please set a new password below.</span>
+        </div>
+      )}
 
       <div className="admin-columns">
         <section className="admin-panel">
@@ -102,36 +112,72 @@ export function SettingsPage() {
             </h2>
           </header>
           <form onSubmit={changePassword} className="form-grid">
-            <Field label="Current password" required>
-              <input
-                type="password"
-                required
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-              />
+            <Field label="Current password" required htmlFor="settings-current-password">
+              <div className="field-with-button">
+                <input
+                  id="settings-current-password"
+                  type={showCurrent ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => setShowCurrent(!showCurrent)}
+                  aria-label={showCurrent ? 'Hide current password' : 'Show current password'}
+                >
+                  {showCurrent ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </Field>
             <Field
               label="New password"
               required
+              htmlFor="settings-new-password"
               hint="At least 10 characters with an uppercase letter, a lowercase letter and a number."
             >
-              <input
-                type="password"
-                required
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-              />
+              <div className="field-with-button">
+                <input
+                  id="settings-new-password"
+                  type={showNew ? 'text' : 'password'}
+                  required
+                  minLength={10}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => setShowNew(!showNew)}
+                  aria-label={showNew ? 'Hide new password' : 'Show new password'}
+                >
+                  {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </Field>
-            <Field label="Confirm new password" required>
-              <input
-                type="password"
-                required
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-              />
+            <Field label="Confirm new password" required htmlFor="settings-confirm-password">
+              <div className="field-with-button">
+                <input
+                  id="settings-confirm-password"
+                  type={showConfirm ? 'text' : 'password'}
+                  required
+                  minLength={10}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => setShowConfirm(!showConfirm)}
+                  aria-label={showConfirm ? 'Hide confirmed password' : 'Show confirmed password'}
+                >
+                  {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </Field>
             {error && (
               <p className="form-error" role="alert">
