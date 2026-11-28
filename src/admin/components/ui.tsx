@@ -266,19 +266,36 @@ export function Field({
   error,
   children,
   required,
+  htmlFor,
 }: {
   label: string;
   hint?: string;
   error?: string;
   children: React.ReactNode;
   required?: boolean;
+  htmlFor?: string;
 }) {
+  const title = (
+    <>
+      {label}
+      {required && <em aria-hidden="true"> *</em>}
+    </>
+  );
+
+  if (htmlFor) {
+    return (
+      <div className="field">
+        <label htmlFor={htmlFor}>{title}</label>
+        {children}
+        {hint && !error && <small>{hint}</small>}
+        {error && <small className="field-error">{error}</small>}
+      </div>
+    );
+  }
+
   return (
     <label className="field">
-      <span>
-        {label}
-        {required && <em aria-hidden="true"> *</em>}
-      </span>
+      <span>{title}</span>
       {children}
       {hint && !error && <small>{hint}</small>}
       {error && <small className="field-error">{error}</small>}

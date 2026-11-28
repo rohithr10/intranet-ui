@@ -4,12 +4,14 @@ import {
   ArrowUpRight,
   FileText,
   Gauge,
+  KeyRound,
   LayoutGrid,
   LogOut,
   Menu,
   Moon,
   Newspaper,
   Sun,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { initialsOf } from '../lib/format';
@@ -28,6 +30,8 @@ const NAV: NavEntry[] = [
   { to: '/admin/services', label: 'Manage Applications', icon: LayoutGrid, permission: PERMISSIONS.SERVICES_VIEW },
   { to: '/admin/content', label: 'Manage Documents', icon: FileText, permission: PERMISSIONS.CONTENT_VIEW },
   { to: '/admin/news', label: 'Manage News', icon: Newspaper, permission: PERMISSIONS.NEWS_VIEW },
+  { to: '/admin/users', label: 'User Master', icon: Users, permission: PERMISSIONS.USERS_VIEW },
+  { to: '/admin/settings', label: 'Change Password', icon: KeyRound, permission: null },
 ];
 
 /**
