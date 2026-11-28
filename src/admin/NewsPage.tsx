@@ -109,7 +109,7 @@ export function NewsPage() {
       seoDescription: article.seoDescription ?? '',
       isFeatured: article.isFeatured,
       featuredImage: article.featuredImage,
-      tags: { ids: (article.tags ?? []).map((tag) => tag._id), newNames: [] },
+      tags: { ids: (article.tags ?? []).filter(Boolean).map((tag) => tag._id), newNames: [] },
     });
     setFormError(null);
     setFieldError(null);

@@ -119,7 +119,7 @@ export function ServicesPage() {
       icon: service.icon ?? 'LayoutGrid',
       status: service.status,
       visibility: service.visibility,
-      roles: (service.roles ?? []).map((role) => role._id),
+      roles: (service.roles ?? []).filter(Boolean).map((role) => role._id),
       config: service.config ?? {},
     });
     setFormError(null);

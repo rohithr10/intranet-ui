@@ -17,6 +17,8 @@ const FOCUSABLE = 'button,input,select,textarea,a[href],[tabindex]:not([tabindex
  */
 export function Modal({ title, onClose, children, footer }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -31,7 +33,7 @@ export function Modal({ title, onClose, children, footer }: ModalProps) {
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !dialogRef.current) return;
@@ -57,7 +59,7 @@ export function Modal({ title, onClose, children, footer }: ModalProps) {
       body.style.overflow = previousOverflow;
       previous?.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>

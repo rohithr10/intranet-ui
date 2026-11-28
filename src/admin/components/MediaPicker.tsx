@@ -33,7 +33,7 @@ export function MediaPicker({
     <div className="media-picker">
       {value ? (
         <div className="media-preview">
-          {value.mimeType.startsWith('image/') ? (
+          {(value.mimeType ? value.mimeType.startsWith('image/') : /\.(png|jpe?g|gif|webp|avif)$/i.test(value.url || value.originalName || '')) ? (
             <img src={value.url} alt={value.alt || value.originalName} />
           ) : (
             <span className="media-file">
@@ -42,7 +42,7 @@ export function MediaPicker({
           )}
           <div>
             <strong>{value.originalName}</strong>
-            <small>{formatBytes(value.size)}</small>
+            {typeof value.size === 'number' && <small>{formatBytes(value.size)}</small>}
           </div>
           <button type="button" className="icon-button" aria-label={`Remove ${label}`} onClick={() => onChange(null)}>
             <X size={15} />

@@ -102,7 +102,7 @@ export function ContentPage() {
       country: item.country,
       order: item.order ?? 0,
       attachment: item.attachment,
-      tags: { ids: (item.tags ?? []).map((tag) => tag._id), newNames: [] },
+      tags: { ids: (item.tags ?? []).filter(Boolean).map((tag) => tag._id), newNames: [] },
     });
     setFormError(null);
     setFieldError(null);
